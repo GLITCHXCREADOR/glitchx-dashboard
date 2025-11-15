@@ -1,0 +1,2174 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>METAGLITCH Dimensional Launcher (Universal Stream)</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://kit.fontawesome.com/c4441544a4.js" crossorigin="anonymous"></script>
+
+    <style>
+        /* --- CONFIGURACIÓN BASE Y TOKENS DINÁMICOS --- */
+        :root {
+            /* Color inicial, será actualizado por JS */
+            --current-color: #00FF9C; /* GLITCHX Default */
+            --current-color-rgb: 0, 255, 156; /* GLITCHX RGB Default */
+            /* Design Tokens */
+            --deep-background: #050505; 
+        }
+        
+        .font-orbitron { font-family: 'Orbitron', sans-serif; letter-spacing: 0.1em; }
+        .font-jetbrains { font-family: 'JetBrains Mono', monospace; }
+        
+        .cosmic-bg {
+            background: var(--deep-background);
+            overflow: hidden;
+            position: relative; 
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Estilos para los botones de navegación (usa var(--current-color)) */
+        .nav-button {
+            transition: all 0.2s;
+            background: linear-gradient(145deg, rgba(var(--current-color-rgb), 0.1), rgba(var(--current-color-rgb), 0.05));
+            border: 2px solid var(--current-color);
+            color: var(--current-color);
+            box-shadow: 0 0 10px rgba(var(--current-color-rgb), 0.5), inset 0 0 5px rgba(var(--current-color-rgb), 0.3);
+            min-width: 44px;
+            min-height: 44px;
+            text-shadow: 0 0 5px var(--current-color);
+            font-weight: 800; /* Más audaz */
+        }
+        .nav-button:hover:not(:disabled) {
+            background-color: var(--current-color);
+            color: black;
+            box-shadow: 0 0 20px var(--current-color), inset 0 0 10px rgba(0, 0, 0, 0.5);
+            transform: scale(1.05);
+            text-shadow: none;
+        }
+        .nav-button:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+            box-shadow: none;
+            border: 2px solid rgba(255,255,255,0.1);
+            color: rgba(255,255,255,0.3);
+            background: none;
+        }
+
+        /* --- ESTILOS INTERFAZ DE STREAM (GENÉRICA) --- */
+        .stream-app-wrapper {
+            position: fixed; 
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1000; 
+            background-color: #000000; 
+        }
+        
+        .stream-touch-button {
+             border: 2px solid var(--current-color);
+             color: var(--current-color);
+             box-shadow: 0 0 10px var(--current-color);
+             background-color: rgba(var(--current-color-rgb), 0.15);
+             opacity: 0.8;
+             cursor: pointer;
+             transition: all 0.2s;
+        }
+        .stream-touch-button:active {
+             background-color: var(--current-color);
+             color: black;
+             box-shadow: 0 0 20px var(--current-color);
+             opacity: 1;
+        }
+
+
+        #stream-container {
+            height: 100%;
+            display: grid;
+            grid-template-rows: 1fr; 
+        }
+
+        /* Info Bar Dinámica */
+        #info-bar { 
+            border: 1px solid var(--current-color);
+            box-shadow: 0 0 5px var(--current-color);
+        }
+        #info-bar i { color: var(--current-color); }
+        .stream-info-label { color: var(--current-color); }
+        
+        /* Botón Menú Dinámico */
+        #menu-toggle-btn i { color: var(--current-color); }
+        #menu-toggle-btn:hover { background-color: var(--current-color); }
+
+        /* Barra Carga Dinámica */
+        #stream_loading_progress_bar { background-color: var(--current-color); }
+
+        /* Menú Lateral Dinámico */
+        #side-menu {
+            transform: translateX(100%);
+            transition: transform 0.3s ease-in-out;
+            z-index: 1500; 
+            border-left-color: var(--current-color);
+        }
+        #side-menu.open {
+            transform: translateX(0);
+        }
+        #stream-menu-title { color: var(--current-color); }
+        
+        .stream-menu-item {
+            display: flex;
+            align-items: center;
+            padding: 0.75rem 1.25rem;
+            cursor: pointer;
+            border-radius: 0.5rem;
+            margin-bottom: 0.5rem;
+            transition: all 0.2s;
+            color: #e5e5e5;
+        }
+        .stream-menu-item:hover {
+            background-color: rgba(var(--current-color-rgb), 0.1);
+            color: var(--current-color);
+            transform: scale(1.02);
+        }
+        .stream-menu-item-icon {
+            /* Usar filter para aplicar brillo al icono con el color dinámico */
+            filter: drop-shadow(0 0 2px var(--current-color));
+        }
+
+        @media (max-width: 640px) {
+            #stream-main-content {
+                display: flex;
+                flex-direction: column;
+            }
+            /* Lógica de Mobile para el control táctil */
+            #stream-video-area {
+                height: 70vh;
+            }
+            #stream-controller-area {
+                height: 30vh;
+                display: flex !important;
+            }
+            /* Ajuste para dashboard en móvil */
+            #glitchx-home-screen-modal .grid {
+                grid-template-columns: 1fr;
+            }
+            /* Ajuste para stats en móvil */
+            #stats-modal .grid {
+                grid-template-columns: 1fr; /* Apila las tarjetas de juegos */
+            }
+            #stats-top-grid {
+                grid-template-columns: 1fr; /* Apila las tarjetas de stats */
+            }
+        }
+        
+        /* --- ESTILOS PANTALLA DE CARGA DINÁMICA --- */
+        #universe-loading-overlay {
+            background-color: rgba(0, 0, 0, 0.9);
+            backdrop-filter: blur(10px);
+            transition: opacity 1s ease;
+        }
+        
+        /* Simulación de Glitch/Parpadeo */
+        .glitch-text {
+            animation: text-flicker 2s infinite alternate;
+        }
+        
+        @keyframes text-flicker {
+            0%, 19%, 21%, 23%, 25%, 54%, 56%, 100% {
+                text-shadow: 0 0 5px var(--current-color);
+                opacity: 1;
+            }
+            20%, 24%, 55% {        
+                text-shadow: none;
+                opacity: 0.8;
+            }
+        }
+        
+        /* Círculo brillante y animado */
+        @keyframes pulse-glow {
+            0%, 100% { 
+                box-shadow: 0 0 20px var(--current-color), inset 0 0 20px var(--current-color); 
+                opacity: 0.7; 
+            }
+            50% { 
+                box-shadow: 0 0 40px var(--current-color), inset 0 0 40px var(--current-color); 
+                opacity: 1; 
+            }
+        }
+        #loading-logo-circle {
+            animation: pulse-glow 2.5s infinite ease-in-out;
+            border-color: var(--current-color); /* Asegurar que el borde sea del color dinámico */
+        }
+        
+        /* Glifos HUD */
+        .class_glyph {
+            text-shadow: 0 0 10px var(--current-color);
+            animation: text-flicker 3s infinite alternate;
+            color: var(--current-color); /* Asegurar que los glifos tengan el color dinámico */
+        }
+        
+        /* Estilos para los inputs de login */
+        .login-input {
+            transition: all 0.2s;
+        }
+        .login-input:focus {
+            border-color: var(--current-color);
+            box-shadow: 0 0 10px var(--current-color);
+            outline: none;
+        }
+
+        /* Estilos para el Menú Principal y Home Screen */
+        .main-menu-item {
+            background-color: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.3s ease;
+        }
+        .main-menu-item:hover {
+            border-color: var(--current-color);
+            background-color: rgba(var(--current-color-rgb), 0.1);
+            transform: translateX(5px);
+            color: var(--current-color);
+        }
+        
+        /* --- ### ESTILOS REDISEÑADOS DASHBOARD ### --- */
+        .home-card {
+            /* MODIFICADO */
+            background-color: #0F0F0F; /* Más oscuro */
+            border: 1px solid #222; /* Más sutil */
+            transition: all 0.3s;
+            overflow: hidden;
+            position: relative;
+        }
+        .home-card:hover {
+            border-color: var(--current-color);
+            box-shadow: 0 0 15px rgba(var(--current-color-rgb), 0.5);
+            transform: translateY(-2px);
+        }
+        .home-card-header {
+            color: var(--current-color);
+            padding-bottom: 0.75rem;
+            border-bottom: 1px solid #222;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+        }
+        
+        /* NUEVOS ESTILOS PARA DASHBOARD */
+        .dashboard-stat-card {
+            background-color: #1a1a1a;
+            border-radius: 0.5rem;
+            padding: 0.75rem 1rem;
+            text-align: center;
+        }
+        .dashboard-tab {
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            background-color: #1a1a1a;
+            color: #888;
+            transition: all 0.2s;
+            cursor: pointer;
+            font-weight: 500;
+        }
+        .dashboard-tab.active {
+            background-color: var(--current-color);
+            color: #000;
+            font-weight: bold;
+        }
+        .dashboard-tab:hover:not(.active) {
+            background-color: #2a2a2a;
+            color: #ccc;
+        }
+        
+        .game-list-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.75rem;
+            border-radius: 0.5rem;
+            background-color: #181818;
+            transition: all 0.2s;
+        }
+        .game-list-item:hover {
+            background-color: #222;
+        }
+        .launch-button {
+            background-color: var(--current-color);
+            color: #000;
+            padding: 0.25rem 0.75rem;
+            border-radius: 0.5rem;
+            font-size: 0.875rem;
+            font-weight: bold;
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+        .launch-button.install {
+            background-color: #333;
+            color: var(--current-color);
+        }
+        .launch-button:hover {
+            filter: brightness(1.2);
+        }
+        .controller-btn {
+            background: #333;
+            border-bottom: 3px solid #222;
+            width: 2.5rem;
+            height: 2.5rem;
+            border-radius: 0.375rem;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 800;
+            cursor: pointer;
+        }
+        .controller-btn:active {
+            transform: translateY(1px);
+            border-bottom-width: 2px;
+        }
+        .controller-btn.round {
+            border-radius: 9999px;
+            font-size: 0.75rem;
+        }
+        .controller-btn.long {
+            width: 4rem;
+            height: 2rem;
+            font-size: 0.75rem;
+        }
+        .controller-btn.xbox-y { background-color: #e0b000; color: #000; }
+        .controller-btn.xbox-x { background-color: #0078d4; color: #000; }
+        .controller-btn.xbox-a { background-color: var(--current-color); color: #000; }
+        .controller-btn.xbox-b { background-color: #e50914; color: #000; }
+        
+        /* --- ### NUEVOS ESTILOS PARA PERFIL ### --- */
+        .profile-box {
+            border: 2px solid var(--current-color);
+            border-radius: 0.5rem;
+            padding: 0.75rem 1rem;
+            text-align: center;
+            background-color: rgba(var(--current-color-rgb), 0.1);
+        }
+        .profile-value-box {
+            display: block;
+            font-weight: bold;
+            font-size: 1.125rem;
+            color: var(--current-color);
+        }
+        .profile-item-vertical {
+            padding: 0.5rem 0.75rem;
+            background-color: rgba(0,0,0,0.2);
+            border-bottom: 2px solid #222;
+            border-radius: 0.375rem;
+        }
+        .profile-label {
+            font-size: 0.75rem;
+            color: #aaa;
+            display: block;
+            margin-bottom: 0.25rem;
+        }
+        .profile-value {
+            font-weight: bold;
+            color: var(--current-color);
+            border: 1px solid var(--current-color);
+            padding: 0.5rem 0.5rem;
+            border-radius: 0.25rem;
+            font-size: 1rem;
+            background-color: rgba(var(--current-color-rgb), 0.1);
+            display: block;
+            width: 100%;
+            text-align: center;
+        }
+        .profile-button {
+            border: 2px solid var(--current-color);
+            color: var(--current-color);
+            background: transparent;
+            padding: 0.75rem;
+            border-radius: 0.5rem;
+            font-weight: bold;
+            transition: all 0.2s;
+        }
+        .profile-button:hover {
+            background-color: var(--current-color);
+            color: #000;
+        }
+        .profile-button.profile-button-alt {
+            border-color: #555;
+            color: #aaa;
+        }
+        .profile-button.profile-button-alt:hover {
+            background-color: #e50914; /* Red color for logout */
+            border-color: #e50914;
+            color: white;
+        }
+        /* --- FIN ESTILOS PERFIL --- */
+        
+        /* --- ### NUEVOS ESTILOS PARA ESTADÍSTICAS ### --- */
+        .stats-card-top {
+            background-color: #111;
+            border: 2px solid var(--current-color);
+            border-radius: 0.75rem;
+            padding: 1.5rem 1rem;
+            text-align: center;
+            box-shadow: 0 0 15px rgba(var(--current-color-rgb), 0.3);
+        }
+        .stats-card-top-label {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.125rem;
+            color: white;
+            margin-bottom: 0.5rem;
+        }
+        .stats-card-top-value {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 3rem;
+            font-weight: 800;
+            color: var(--current-color);
+            line-height: 1;
+        }
+        .stats-card-top-sub {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1rem;
+            color: #aaa;
+        }
+        /* Color especial para la tarjeta de logros */
+        .stats-card-top.purple {
+            border-color: #A020F0;
+            box-shadow: 0 0 15px rgba(160, 32, 240, 0.4);
+        }
+        .stats-card-top.purple .stats-card-top-value {
+            color: #A020F0;
+        }
+
+        .stats-game-card {
+            background-color: #111;
+            border-radius: 0.75rem;
+            overflow: hidden;
+            border: 2px solid #222;
+            transition: all 0.2s;
+        }
+        .stats-game-card:hover {
+            border-color: var(--current-color);
+            transform: translateY(-5px);
+        }
+        .stats-game-card img {
+            width: 100%;
+            height: 200px; /* Altura fija para la imagen */
+            object-fit: cover;
+            border-bottom: 2px solid #222;
+        }
+        .stats-game-card-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: white;
+            text-align: center;
+            margin-top: 0.75rem;
+        }
+        .stats-game-card-hours {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1rem;
+            color: var(--current-color);
+            text-align: center;
+            font-weight: bold;
+            margin-bottom: 1rem;
+        }
+        /* --- FIN ESTILOS ESTADÍSTICAS --- */
+
+
+        /* Tarjeta principal con acento de color (YA NO SE USA, PERO SE DEJA POR SI ACASO) */
+        .hero-card-accent {
+             border-color: var(--current-color) !important;
+             background: linear-gradient(135deg, rgba(var(--current-color-rgb), 0.1) 0%, rgba(10, 10, 10, 0.9) 100%);
+             box-shadow: 0 0 20px rgba(var(--current-color-rgb), 0.3);
+        }
+        .hero-card-accent:hover {
+            box-shadow: 0 0 30px rgba(var(--current-color-rgb), 0.7);
+            transform: translateY(-5px);
+        }
+
+    </style>
+</head>
+<body class="cosmic-bg h-screen w-screen flex items-center justify-center text-white/90">
+
+    <canvas id="metaglitch-canvas" class="absolute inset-0 z-10"></canvas>
+
+    <div id="browser-ui-wrapper" class="absolute inset-0 z-20 pointer-events-none flex flex-col justify-between items-center p-4">
+
+        <div id="oracle-container" class="w-full flex justify-center z-50 pointer-events-auto mt-4 md:mt-8">
+            <button id="query-oracle-btn" class="nav-button font-orbitron px-4 py-2 text-sm md:text-base rounded-lg"
+                    onclick="window.handleUniverseSelection()">
+                SELECCIONAR UNIVERSO
+            </button>
+        </div>
+
+        <div id="nav-container-bottom" class="absolute bottom-16 md:bottom-20 flex flex-col items-center z-50 transition-opacity duration-500 pointer-events-auto">
+            
+            <div class="flex flex-col items-center mb-3">
+                 <h1 id="universe-name-display-bottom" class="font-orbitron text-lg md:text-2xl text-white transition-all duration-700"
+                     style="text-shadow: 0 0 8px currentColor; pointer-events: none; color: var(--current-color);">
+                    ...
+                </h1>
+            </div>
+
+            <div class="flex items-center justify-center space-x-6">
+                
+<button id="nav-left-btn" class="nav-button font-orbitron text-lg md:text-xl w-14 h-10 rounded-lg pointer-events-auto"
+                        onclick="window.navigateUniverse(-1)">
+                    &lt;&lt;
+                </button>
+                
+                <div class="w-px h-8 bg-[var(--current-color)] opacity-70" style="box-shadow: 0 0 5px var(--current-color);"></div>
+
+                
+<button id="nav-right-btn" class="nav-button font-orbitron text-lg md:text-xl w-14 h-10 rounded-lg pointer-events-auto"
+                        onclick="window.navigateUniverse(1)">
+                    &gt;&gt;
+                </button>
+            </div>
+            
+        </div>
+
+        <div id="metaglitch-seal" class="absolute bottom-6 font-orbitron text-lg md:text-xl z-50 pointer-events-none" 
+             style="color: var(--current-color); 
+                    text-shadow: 0 0 10px var(--current-color), 0 0 20px var(--current-color); transition: all 1s;">
+            METAGLITCH
+        </div>
+
+    </div>
+
+    <div id="universe-loading-overlay" class="fixed inset-0 z-[1000] flex items-center justify-center" style="display: none; opacity: 0;">
+    <div id="universe-loading-content" class="w-full max-w-md p-8 text-center">
+        
+        <div class="relative w-48 h-48 md:w-64 md:h-64 mx-auto mb-8">
+            <div id="loading-logo-circle" class="w-full h-full rounded-full border-4">
+                <span class="class_glyph absolute top-4 left-4 font-jetbrains text-xl" style="opacity: 0.5;">+</span>
+                <span class="class_glyph absolute top-4 right-4 font-jetbrains text-xl" style="opacity: 0.5;">X</span>
+                <span class="class_glyph absolute bottom-4 left-4 font-jetbrains text-xl" style="opacity: 0.5;">Δ</span>
+                <span class="class_glyph absolute bottom-4 right-4 font-jetbrains text-xl" style="opacity: 0.5;">O</span>
+            </div>
+        </div>
+        
+        <h1 id="loading-universe-name" class="font-orbitron text-3xl md:text-5xl glitch-text mb-6 text-center">
+            GLITCHX
+        </h1>
+        
+        <div id="loading-bar-container-dynamic" class="h-2 w-full bg-gray-700/30 rounded">
+            <div id="loading-bar-dynamic" class="h-full transition-all duration-300" style="background-color: var(--current-color);"></div>
+        </div>
+
+        <p id="loading-status-dynamic" class="font-jetbrains text-sm text-center mt-4">
+            [STATUS]: Sincronizando...
+        </p>
+    </div>
+</div>
+
+
+    <div id="stream-app-wrapper" class="stream-app-wrapper hidden">
+
+    <div id="stream-container" class="relative w-full h-full bg-gray-950">
+        
+        <div id="stream-main-content" class="h-full w-full relative">
+            
+            <div id="stream-video-area" class="h-full bg-black flex items-center justify-center relative">
+                
+                <span id="stream-universe-title" class="text-gray-600 text-xl font-orbitron">STREAM ACTIVO...</span>
+                
+                <div id="info-bar" class="absolute top-4 left-4 right-4 bg-gray-900/80 p-2 rounded-lg backdrop-blur-sm shadow-xl flex justify-around text-xs sm:text-sm font-jetbrains">
+                    <div class="flex items-center space-x-1"><i class="fas fa-chart-line"></i><span class="stream-info-label font-bold">FPS:</span> <span id="fps_counter">60</span></div>
+                    <div class="flex items-center space-x-1"><i class="fas fa-clock"></i><span class="stream-info-label font-bold">LAG:</span> <span id="lag_counter">25ms</span></div>
+                    <div class="flex items-center space-x-1"><i class="fas fa-signal"></i><span class="stream-info-label font-bold">BR:</span> <span id="bitrate_counter">15mbps</span></div>
+                    <div class="flex items-center space-x-1"><i class="fas fa-wifi"></i><span class="stream-info-label font-bold">PING:</span> <span id="ping_counter">10ms</span></div>
+                </div>
+                
+                <button 
+                    id="menu-toggle-btn"
+                    onclick="window.toggleStreamSideMenu()"
+                    class="absolute top-4 right-4 bg-gray-800/80 p-3 rounded-full shadow-lg transition duration-200 focus:outline-none"
+                    title="Configuración"
+                >
+                    <i class="fas fa-sliders-h fa-lg text-white"></i>
+                </button>
+                
+                <button 
+                    onclick="window.closeStreamInterface()"
+                    class="absolute bottom-4 left-4 bg-red-600/80 hover:bg-red-700 p-2 rounded-lg shadow-lg text-sm font-semibold transition duration-200 font-orbitron"
+                    title="Salir al Navegador Dimensional"
+                >
+                    <i class="fas fa-undo mr-1"></i> VOLVER A METAGLITCH
+                </button>
+
+                <div id="stream_loading_progress_bar_container" class="absolute bottom-0 left-0 right-0 h-1 bg-gray-700/50">
+                    <div id="stream_loading_progress_bar" class="h-full transition-all duration-500" style="width: 0%;"></div>
+                </div>
+            </div>
+
+            <div id="stream-controller-area" class="hidden sm:hidden bg-gray-900 p-2 border-t border-gray-700/50">
+                <p id="stream-controller-area-label" class="text-center text-sm text-gray-500 font-jetbrains">
+                    Controlador Táctil (Simulado)
+                </p>
+                <div class="flex justify-around items-center h-full">
+                    <div class="stream-touch-button w-12 h-12 rounded-full flex items-center justify-center font-bold font-orbitron">DPAD</div>
+                    <div class="stream-touch-button w-12 h-12 rounded-full flex items-center justify-center font-bold font-orbitron">AXYS</div>
+                    <div class="stream-touch-button w-12 h-12 rounded-full flex items-center justify-center font-bold font-orbitron">BTN A</div>
+                </div>
+            </div>
+
+        </div>
+
+        <div 
+            id="side-menu" 
+            class="fixed top-0 right-0 h-full w-64 bg-gray-950/90 backdrop-blur-md shadow-2xl border-l border-gray-700 p-4 overflow-y-auto"
+        >
+            <div class="flex justify-between items-center mb-6">
+                <h2 id="stream-menu-title" class="text-xl font-bold font-orbitron">Menú</h2>
+                <button 
+                    onclick="window.toggleStreamSideMenu()" 
+                    class="p-2 text-white hover:text-[var(--current-color)] rounded-full transition duration-150"
+                    title="Cerrar menú"
+                >
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+
+            <div class="space-y-2 font-jetbrains">
+                <div class="stream-menu-item" onclick="window.handleStreamMenuAction('Configuración de Stream')">
+                    <i class="fas fa-cogs mr-3 fa-lg stream-menu-item-icon"></i>
+                    <span class="font-medium">Configuración de Stream</span>
+                </div>
+                
+                <div class="stream-menu-item" onclick="window.handleStreamMenuAction('Clarity Boost')">
+                    <i class="fas fa-magic mr-3 fa-lg stream-menu-item-icon"></i>
+                    <span class="font-medium">Clarity Boost (Shader)</span>
+                </div>
+                
+                <div class="stream-menu-item" onclick="window.handleStreamMenuAction('Game Mods')">
+                    <i class="fas fa-code mr-3 fa-lg stream-menu-item-icon"></i>
+                    <span class="font-medium">Game Mods / Scripts</span>
+                </div>
+
+                <div class="stream-menu-item" onclick="window.handleStreamMenuAction('Habilitar Micrófono')">
+                    <i class="fas fa-microphone mr-3 fa-lg stream-menu-item-icon"></i>
+                    <span class="font-medium">Habilitar Micrófono</span>
+                </div>
+                
+                <div class="stream-menu-item" onclick="window.handleStreamMenuAction('Diseños Táctiles')">
+                    <i class="fas fa-gamepad mr-3 fa-lg stream-menu-item-icon"></i>
+                    <span class="font-medium">Diseños Táctiles</span>
+                </div>
+
+                <div class="stream-menu-item" onclick="window.handleStreamMenuAction('Lista de Juegos')">
+                    <i class="fas fa-list-alt mr-3 fa-lg stream-menu-item-icon"></i>
+                    <span class="font-medium">Lista de Juegos</span>
+                </div>
+                
+                <div class="stream-menu-item bg-red-600/20 hover:bg-red-600/50 text-red-400 hover:text-white" onclick="window.closeStreamInterface()">
+                    <i class="fas fa-times-circle mr-3 fa-lg"></i>
+                    <span class="font-bold">Salir del Juego</span>
+                </div>
+            </div>
+            
+        </div>
+        
+    </div>
+    
+    <div id="stream-message" class="fixed bottom-4 left-1/2 -translate-x-1/2 p-3 rounded-lg shadow-2xl text-white font-semibold transition-opacity duration-300 opacity-0 pointer-events-none z-[3000]"></div>
+
+</div>
+
+
+<div id="login-overlay" class="hidden fixed inset-0 z-[900] flex items-center justify-center bg-black/80 backdrop-blur-sm transition-opacity duration-500" style="opacity: 0;">
+    <div id="login-modal" class="bg-gray-950/80 border-2 rounded-xl p-6 md:p-8 w-full max-w-md mx-4 shadow-2xl relative transition-all duration-300" style="transform: scale(0.95);">
+        
+        <h3 class="font-orbitron text-2xl mb-2 text-center" style="color: var(--current-color);">
+            AUTENTICACIÓN DE NÚCLEO
+        </h3>
+        <p class="font-jetbrains text-sm text-center text-white/70 mb-6">
+            Conectando a: <span id="login-universe-name" class="font-bold">GLITCHX</span>
+        </p>
+
+        <form id="login-form" onsubmit="window.handleLoginSubmit(event)">
+            <div class="mb-4">
+                <label for="username" class="font-jetbrains text-xs text-white/50 mb-2 block">PILOTO / USUARIO</label>
+                <div class="flex space-x-4 mb-4">
+                    <button type="button" class="flex-1 p-3 rounded-lg font-orbitron text-black transition-all duration-300 bg-white hover:bg-gray-200" style="color: #0078D4;">
+                        <i class="fab fa-microsoft mr-2"></i> Microsoft
+                    </button>
+                    <button type="button" class="flex-1 p-3 rounded-lg font-orbitron text-black transition-all duration-300" style="background-color: var(--current-color); box-shadow: 0 0 15px var(--current-color)70;">
+                        GlitchX
+                    </button>
+                </div>
+                
+                <input type="text" id="username" placeholder="Nombre de Piloto" class="login-input w-full p-3 rounded-lg font-jetbrains bg-black/50 border border-gray-700 text-white" required>
+            </div>
+            <div class="mb-6">
+                <label for="password" class="font-jetbrains text-xs text-white/50 mb-2 block">CONTRASEÑA / CÓDIGO</label>
+                <input type="password" id="password" placeholder="Código de acceso" class="login-input w-full p-3 rounded-lg font-jetbrains bg-black/50 border border-gray-700 text-white" required>
+            </div>
+
+            <button id="login-submit-btn" type="submit" class="w-full p-3 rounded-lg font-orbitron text-black transition-all duration-300 disabled:opacity-50" style="background-color: var(--current-color); box-shadow: 0 0 15px var(--current-color)70;">
+                CONECTAR
+            </button>
+        </form>
+        
+        <button onclick="window.hideLoginScreen()" class="w-full p-2 rounded-lg font-orbitron text-sm mt-4 transition-all duration-300" style="color: var(--current-color); border: 2px solid var(--current-color); background-color: transparent;">
+            CANCELAR Y VOLVER
+        </button>
+    </div>
+</div>
+
+
+<!-- ### SECCIÓN MENÚ LATERAL ### -->
+<div id="main-menu-overlay" class="hidden fixed inset-0 z-[800] flex bg-black/80 backdrop-blur-sm transition-opacity duration-500" style="opacity: 0;">
+    
+    <div id="main-menu-modal" class="bg-gray-950/90 border-r-2 rounded-r-xl p-6 md:p-8 w-full max-w-xs md:max-w-sm shadow-2xl relative transition-all duration-500 ease-in-out h-full flex flex-col" style="transform: translateX(-100%); border-color: var(--current-color);">
+        
+        <div class="flex-grow overflow-y-auto">
+            <h3 class="font-orbitron text-3xl mb-2 text-left" style="color: var(--current-color);">
+                GLITCHX
+            </h3>
+            <p class="font-jetbrains text-sm text-left text-white/70 mb-8">
+                Piloto: <span id="menu-username" class="font-bold">Piloto</span>
+            </p>
+
+            <nav class="space-y-3 font-jetbrains text-lg">
+                <div class="main-menu-item p-4 rounded-lg cursor-pointer" onclick="window.handleMenuGoHome()">
+                    <i class="fas fa-home mr-3 w-6 text-center"></i> Inicio
+                </div>
+                <div class="main-menu-item p-4 rounded-lg cursor-pointer">
+                    <i class="fas fa-gamepad mr-3 w-6 text-center"></i> Biblioteca
+                </div>
+                 <div class="main-menu-item p-4 rounded-lg cursor-pointer">
+                    <i class="fab fa-xbox mr-3 w-6 text-center"></i> Game Pass
+                </div>
+                <!-- ### BOTÓN ESTADÍSTICAS MODIFICADO ### -->
+                <div class="main-menu-item p-4 rounded-lg cursor-pointer" onclick="window.showStatsScreen()">
+                    <i class="fas fa-chart-line mr-3 w-6 text-center"></i> Estadísticas
+                </div>
+                <!-- ### FIN BOTÓN ESTADÍSTICAS ### -->
+                <div class="main-menu-item p-4 rounded-lg cursor-pointer">
+                    <i class="fas fa-trophy mr-3 w-6 text-center"></i> Logros
+                </div>
+                
+                <hr class="border-gray-700 my-4">
+                
+                <div class="main-menu-item p-4 rounded-lg cursor-pointer">
+                    <i class="fab fa-spotify mr-3 w-6 text-center"></i> Spotify
+                </div>
+                <div class="main-menu-item p-4 rounded-lg cursor-pointer">
+                    <i class="fab fa-twitch mr-3 w-6 text-center"></i> Twitch
+                </div>
+                <div class="main-menu-item p-4 rounded-lg cursor-pointer">
+                    <i class="fab fa-discord mr-3 w-6 text-center"></i> Discord
+                </div>
+                
+                <hr class="border-gray-700 my-4">
+
+                <div class="main-menu-item p-4 rounded-lg cursor-pointer">
+                    <i class="fas fa-cog mr-3 w-6 text-center"></i> Ajustes
+                </div>
+                 <!-- ### BOTÓN PERFIL MODIFICADO ### -->
+                 <div class="main-menu-item p-4 rounded-lg cursor-pointer" onclick="window.showProfileScreen()">
+                    <i class="fas fa-user-circle mr-3 w-6 text-center"></i> Perfil
+                </div>
+                <!-- ### FIN BOTÓN PERFIL ### -->
+            </nav>
+        </div>
+
+        <div class="mt-6 pt-6 border-t border-gray-700">
+            <button onclick="window.handleMenuLaunch()" class="w-full p-3 rounded-lg font-orbitron text-black transition-all duration-300 mb-3" style="background-color: var(--current-color); box-shadow: 0 0 15px var(--current-color)70;">
+                INICIAR STREAM
+            </button>
+            
+            <button onclick="window.hideMainMenu()" class="w-full p-2 rounded-lg font-orbitron text-sm transition-all duration-300" style="color: var(--current-color); border: 2px solid var(--current-color); background-color: transparent;">
+                CERRAR SESIÓN
+            </button>
+        </div>
+    </div>
+    
+    <div class="flex-grow h-full" onclick="window.hideMainMenu()"></div>
+</div>
+<!-- ### FIN SECCIÓN MENÚ LATERAL ### -->
+
+
+<!-- ### INICIO PANTALLA DE PERFIL ### -->
+<div id="profile-overlay" class="hidden fixed inset-0 z-[825] flex bg-black/80 backdrop-blur-sm transition-opacity duration-500" style="opacity: 0;">
+    
+    <div id="profile-modal" class="bg-gray-950/90 border-r-2 rounded-r-xl p-6 md:p-8 w-full max-w-xs md:max-w-sm shadow-2xl relative transition-all duration-500 ease-in-out h-full flex flex-col" style="transform: translateX(-100%); border-color: var(--current-color);">
+        
+        <!-- Botón de Volver -->
+        <button onclick="window.hideProfileScreen()" class="absolute top-4 left-4 p-2 text-white/70 hover:text-[var(--current-color)]" title="Volver al menú">
+            <i class="fas fa-arrow-left fa-lg"></i>
+        </button>
+        
+        <h3 class="font-orbitron text-3xl mb-8 text-center" style="color: var(--current-color);">
+            PERFIL
+        </h3>
+
+        <!-- Contenido del Perfil -->
+        <div class="flex-grow overflow-y-auto flex flex-col items-center font-jetbrains">
+            
+            <!-- Icono -->
+            <div class="w-32 h-32 rounded-full flex items-center justify-center border-4 mb-6" style="border-color: var(--current-color); box-shadow: 0 0 20px var(--current-color);">
+                <i class="fas fa-headset fa-5x" style="color: var(--current-color); filter: drop-shadow(0 0 10px var(--current-color));"></i>
+            </div>
+
+            <!-- Licencia -->
+            <div class="flex justify-between w-full mb-6 space-x-4">
+                <div class="profile-box flex-1">
+                    <span class="profile-value-box" style="color: #aaa; font-size: 1rem;">LICENCIA</span>
+                </div>
+                <div class="profile-box flex-1">
+                    <span class="profile-value-box">Standard</span>
+                </div>
+            </div>
+
+            <!-- Lista de Info -->
+            <div class="space-y-3 w-full mb-8">
+                <div class="profile-item-vertical">
+                    <span class="profile-label">Consola</span>
+                    <span class="profile-value">F97251853AG</span>
+                </div>
+                <div class="profile-item-vertical">
+                    <span class="profile-label">Región de la nube</span>
+                    <span class="profile-value">México</span>
+                </div>
+                <div class="profile-item-vertical">
+                    <span class="profile-label">Idioma de interfaz</span>
+                    <span class="profile-value">Español</span>
+                </div>
+                <div class="profile-item-vertical">
+                    <span class="profile-label">Región de inicio</span>
+                    <span class="profile-value">México</span>
+                </div>
+            </div>
+
+            <!-- Botones de Sesión -->
+            <div class="grid grid-cols-2 gap-4 w-full">
+                <button class="profile-button">Iniciar sesión</button>
+                <button class="profile-button profile-button-alt">Cerrar sesión</button>
+            </div>
+
+        </div>
+
+        <!-- Footer de Perfil -->
+        <div class="mt-8 text-center">
+            <h4 class="font-orbitron text-2xl" style="color: var(--current-color); text-shadow: 0 0 10px var(--current-color);">GLITCHX</h4>
+            <p class="font-jetbrains text-xs text-white/50">Versión 1.0.0.1</p>
+        </div>
+    </div>
+    
+    <!-- Área para cerrar -->
+    <div class="flex-grow h-full" onclick="window.hideProfileScreen()"></div>
+</div>
+<!-- ### FIN PANTALLA DE PERFIL ### -->
+
+
+<!-- ### INICIO PANTALLA DE ESTADÍSTICAS ### -->
+<div id="stats-overlay" class="hidden fixed inset-0 z-[825] flex bg-black/80 backdrop-blur-sm transition-opacity duration-500" style="opacity: 0;">
+    
+    <div id="stats-modal" class="bg-gray-950/90 border-r-2 rounded-r-xl p-6 md:p-8 w-full max-w-xs md:max-w-sm shadow-2xl relative transition-all duration-500 ease-in-out h-full flex flex-col" style="transform: translateX(-100%); border-color: var(--current-color);">
+        
+        <!-- Botón de Volver -->
+        <button onclick="window.hideStatsScreen()" class="absolute top-4 left-4 p-2 text-white/70 hover:text-[var(--current-color)]" title="Volver al menú">
+            <i class="fas fa-arrow-left fa-lg"></i>
+        </button>
+        
+        <h3 class="font-orbitron text-3xl mb-8 text-center" style="color: var(--current-color);">
+            MIS ESTADÍSTICAS
+        </h3>
+
+        <!-- Contenido de Estadísticas -->
+        <div class="flex-grow overflow-y-auto">
+            
+            <!-- Stats Principales -->
+            <div id="stats-top-grid" class="grid grid-cols-3 gap-3 mb-8">
+                <div class="stats-card-top">
+                    <span class="stats-card-top-label">TIEMPO TOTAL</span>
+                    <span class="stats-card-top-value">420</span>
+                    <span class="stats-card-top-sub">HORAS</span>
+                </div>
+                <div class="stats-card-top purple">
+                    <span class="stats-card-top-label">LOGROS TOT</span>
+                    <span class="stats-card-top-value">185</span>
+                </div>
+                <div class="stats-card-top">
+                    <span class="stats-card-top-label">JUEGOS COMPL</span>
+                    <span class="stats-card-top-value">12</span>
+                </div>
+            </div>
+
+            <!-- Juegos Más Jugados -->
+            <h4 class="font-orbitron text-2xl text-center mb-6" style="color: #00C6FF;">
+                JUEGOS MÁS JUGADOS
+            </h4>
+
+            <div class="grid grid-cols-1 gap-6">
+                <!-- Juego 1 -->
+                <div class="stats-game-card">
+                    <img src="https://placehold.co/300x200/00FF9C/000?text=HALO" alt="Halo Infinite">
+                    <h5 class="stats-game-card-title">HALO INFINITE</h5>
+                    <p class="stats-game-card-hours">150 HORAS</p>
+                </div>
+                <!-- Juego 2 -->
+                <div class="stats-game-card">
+                    <img src="https://placehold.co/300x200/A020F0/000?text=GTA+VI" alt="GTA VI">
+                    <h5 class="stats-game-card-title">GRAND THEFT AUTO VI</h5>
+                    <p class="stats-game-card-hours">120 HORAS</p>
+                </div>
+                <!-- Juego 3 -->
+                <div class="stats-game-card">
+                    <img src="https://placehold.co/300x200/222/FFF?text=GEARS" alt="Gears of War">
+                    <h5 class="stats-game-card-title">GEARS OF WAR: E-DAY</h5>
+                    <p class="stats-game-card-hours">95 HORAS</p>
+                </div>
+            </div>
+
+        </div>
+    </div>
+    
+    <!-- Área para cerrar -->
+    <div class="flex-grow h-full" onclick="window.hideStatsScreen()"></div>
+</div>
+<!-- ### FIN PANTALLA DE ESTADÍSTICAS ### -->
+
+
+
+<!-- ### SECCIÓN DASHBOARD ### -->
+<div id="glitchx-home-screen-wrapper" class="hidden fixed inset-0 z-[850] flex items-center justify-center bg-black/90 backdrop-blur-sm transition-opacity duration-500" style="opacity: 0;">
+    <div id="glitchx-home-screen-modal" class="w-full h-full p-4 md:p-8 transition-all duration-300" style="transform: scale(0.95); background-color: #050505;">
+        
+        <header class="flex justify-between items-center mb-6">
+            <div class="flex items-center space-x-4">
+                <h1 class="font-orbitron text-3xl md:text-5xl home-card-header" id="home-screen-title">
+                    GLITCHX DASHBOARD
+                </h1>
+                <span class="font-jetbrains text-xs bg-gray-800 text-white/50 px-2 py-1 rounded">Xbox Series S</span>
+            </div>
+            <button 
+                id="home-exit-btn"
+                onclick="window.hideGlitchXHome()" 
+                class="font-orbitron text-sm p-3 rounded-lg transition-all duration-300 border-2" 
+                style="color: var(--current-color); border-color: var(--current-color); background-color: transparent;"
+            >
+                <i class="fas fa-arrow-left mr-1"></i> VOLVER AL MENÚ
+            </button>
+        </header>
+
+        <!-- Contenedor del Dashboard Rediseñado -->
+        <div class="h-[calc(100vh-10rem)] md:h-[calc(100vh-8rem)] overflow-y-auto pr-2 font-jetbrains">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                
+                <!-- Columna 1: Controles -->
+                <div class="lg:col-span-1 space-y-6">
+                    
+                    <!-- Console Control -->
+                    <div class="home-card p-4 md:p-6 rounded-xl">
+                        <h3 class="font-orbitron text-xl home-card-header"><i class="fas fa-toggle-on mr-3"></i> Console Control</h3>
+                        <div class="space-y-4">
+                            <div class="flex justify-between items-center bg-gray-900 p-3 rounded-lg">
+                                <span class="font-bold">Estado de la Consola</span>
+                                <span class="font-bold px-2 py-1 rounded" style="color: var(--current-color); background-color: rgba(var(--current-color-rgb), 0.1);">Online</span>
+                            </div>
+                            <button class="w-full p-3 rounded-lg font-orbitron text-sm bg-red-600/20 text-red-400 hover:bg-red-600/40 hover:text-white transition">
+                                <i class="fas fa-power-off mr-2"></i> Apagar Consola
+                            </button>
+                            <h4 class="font-bold text-white/80 mt-4">Control de Voz</h4>
+                            <button class="w-full p-4 rounded-lg bg-gray-800 hover:bg-gray-700 transition flex items-center justify-center space-x-2" style="color: var(--current-color);">
+                                <i class="fas fa-microphone-alt text-2xl"></i>
+                                <span class="font-orbitron text-lg">Activar Micrófono</span>
+                            </button>
+                            <p class="text-xs text-white/50 text-center">"Xbox, turn off", "Xbox, go home"</p>
+                        </div>
+                    </div>
+                    
+                    <!-- Xbox Controller -->
+                    <div class="home-card p-4 md:p-6 rounded-xl">
+                        <h3 class="font-orbitron text-xl home-card-header"><i class="fas fa-gamepad mr-3"></i> Xbox Controller</h3>
+                        <div class="flex justify-between items-center space-x-4">
+                            <!-- D-Pad y Sticks -->
+                            <div class="flex-1 flex flex-col items-center space-y-3">
+                                <div class="grid grid-cols-3 gap-1 w-24">
+                                    <div class="col-start-2 controller-btn"><i class="fas fa-caret-up"></i></div>
+                                    <div class="controller-btn"><i class="fas fa-caret-left"></i></div>
+                                    <div class="bg-gray-700 w-10 h-10 rounded-full"></div>
+                                    <div class="controller-btn"><i class="fas fa-caret-right"></i></div>
+                                    <div class="col-start-2 controller-btn"><i class="fas fa-caret-down"></i></div>
+                                </div>
+                                <div class="controller-btn round !w-16 !h-16 !bg-gray-700"></div>
+                            </div>
+                            <!-- Botones Centrales -->
+                            <div class="flex flex-col space-y-2">
+                                <div class="controller-btn long"><i class="fas fa-bars"></i></div>
+                                <div class="controller-btn long"><i class="fas fa-share-square"></i></div>
+                            </div>
+                            <!-- Botones ABXY y Sticks -->
+                            <div class="flex-1 flex flex-col items-center space-y-3">
+                                <div class="grid grid-cols-3 gap-1 w-24">
+                                    <div class="col-start-2 controller-btn round xbox-y">Y</div>
+                                    <div class="controller-btn round xbox-x">X</div>
+                                    <div class="bg-gray-700 w-10 h-10 rounded-full"></div>
+                                    <div class="controller-btn round xbox-b">B</div>
+                                    <div class="col-start-2 controller-btn round xbox-a">A</div>
+                                </div>
+                                <div class="controller-btn round !w-16 !h-16 !bg-gray-700"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+                
+                <!-- Columna 2: Biblioteca y Social -->
+                <div class="lg:col-span-1 space-y-6">
+                    
+                    <!-- Game Library -->
+                    <div class="home-card p-4 md:p-6 rounded-xl">
+                        <h3 class="font-orbitron text-xl home-card-header"><i class="fas fa-book-open mr-3"></i> Game Library</h3>
+                        <div class="space-y-3">
+                            <!-- Juego 1 -->
+                            <div class="game-list-item">
+                                <div>
+                                    <p class="font-bold">Halo Infinite</p>
+                                    <p class="text-xs text-white/50">FPS • 26.8 GB • 4.8 <i class="fas fa-star text-yellow-400"></i></p>
+                                </div>
+                                <button class="launch-button">Launch</button>
+                            </div>
+                            <!-- Juego 2 -->
+                            <div class="game-list-item">
+                                <div>
+                                    <p class="font-bold">Forza Horizon 5</p>
+                                    <p class="text-xs text-white/50">Racing • 103.2 GB • 4.9 <i class="fas fa-star text-yellow-400"></i></p>
+                                </div>
+                                <button class="launch-button">Launch</button>
+                            </div>
+                            <!-- Juego 3 -->
+                            <div class="game-list-item">
+                                <div>
+                                    <p class="font-bold">Cyberpunk 2077</p>
+                                    <p class="text-xs text-white/50">RPG • 76.3 GB • 4.2 <i class="fas fa-star text-yellow-400"></i></p>
+                                </div>
+                                <button class="launch-button install">Install</button>
+                            </div>
+                        </div>
+                        <button 
+                            onclick="window.handleMenuLaunch()"
+                            class="mt-4 w-full p-3 rounded-lg font-orbitron text-black transition-all duration-300 text-lg hover:brightness-110" 
+                            style="background-color: var(--current-color); box-shadow: 0 0 20px rgba(var(--current-color-rgb), 0.5);"
+                        >
+                            <i class="fas fa-play-circle mr-2"></i> INICIAR STREAM
+                        </button>
+                    </div>
+
+                    <!-- Social Hub -->
+                    <div class="home-card p-4 md:p-6 rounded-xl">
+                        <h3 class="font-orbitron text-xl home-card-header"><i class="fas fa-users mr-3"></i> Social Hub</h3>
+                        <div class="flex space-x-2 mb-4">
+                            <span class="dashboard-tab active"><i class="fas fa-user-friends mr-1"></i> Friends</span>
+                            <span class="dashboard-tab"><i class="fab fa-discord mr-1"></i> Discord</span>
+                            <span class="dashboard-tab"><i class="fab fa-twitch mr-1"></i> Twitch</span>
+                        </div>
+                        <div class="space-y-3">
+                            <div class="flex items-center space-x-3 p-2 rounded-lg bg-gray-800">
+                                <img src="https://placehold.co/40x40/00FF9C/000000?text=G" alt="avatar" class="rounded-full w-10 h-10 border-2" style="border-color: var(--current-color);">
+                                <div>
+                                    <p class="font-bold">GamerGirl99</p>
+                                    <p class="text-xs" style="color: var(--current-color);">Online - En el menú</p>
+                                </div>
+                            </div>
+                            <div class="flex items-center space-x-3 p-2 rounded-lg bg-gray-800/50">
+                                <img src="https://placehold.co/40x40/333/ccc?text=N" alt="avatar" class="rounded-full w-10 h-10 border-2 border-gray-600">
+                                <div>
+                                    <p class="font-bold text-white/70">NoobSlayer</p>
+                                    <p class="text-xs text-white/50">Offline - 2 horas</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Columna 3: Stats y Streaming -->
+                <div class="lg:col-span-1 space-y-6">
+                    
+                    <!-- Gaming Stats -->
+                    <div class="home-card p-4 md:p-6 rounded-xl">
+                        <h3 class="font-orbitron text-xl home-card-header"><i class="fas fa-chart-pie mr-3"></i> Gaming Stats</h3>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div class="dashboard-stat-card">
+                                <p class="text-xs text-white/50">Horas Jugadas</p>
+                                <p class="font-orbitron text-3xl" style="color: var(--current-color);">287h</p>
+                            </div>
+                            <div class="dashboard-stat-card">
+                                <p class="text-xs text-white/50">Juegos Completados</p>
+                                <p class="font-orbitron text-3xl" style="color: var(--current-color);">23</p>
+                            </div>
+                            <div class="dashboard-stat-card">
+                                <p class="text-xs text-white/50">Logros</p>
+                                <p class="font-orbitron text-3xl" style="color: var(--current-color);">156</p>
+                            </div>
+                            <div class="dashboard-stat-card">
+                                <p class="text-xs text-white/50">Completado</p>
+                                <p class="font-orbitron text-3xl" style="color: var(--current-color);">73%</p>
+                            </div>
+                        </div>
+                        <h4 class="font-bold text-white/80 mt-6 mb-2">Logros Recientes</h4>
+                        <div class="space-y-2">
+                            <p class="text-sm bg-gray-800 p-2 rounded"><i class="fas fa-trophy text-yellow-400 mr-2"></i> Master Chief - Campaña completada.</p>
+                            <p class="text-sm bg-gray-800 p-2 rounded"><i class="fas fa-trophy text-gray-400 mr-2"></i> Speed Demon - 1000 puntos.</p>
+                        </div>
+                    </div>
+                    
+                    <!-- Streaming Panel -->
+                    <div class="home-card p-4 md:p-6 rounded-xl">
+                        <h3 class="font-orbitron text-xl home-card-header"><i class="fas fa-broadcast-tower mr-3"></i> Streaming Panel</h3>
+                        <div class="grid grid-cols-3 gap-3 text-center mb-4">
+                            <div class="dashboard-stat-card">
+                                <p class="text-xs text-white/50">Latencia</p>
+                                <p class="font-orbitron text-2xl" style="color: var(--current-color);">16ms</p>
+                            </div>
+                            <div class="dashboard-stat-card">
+                                <p class="text-xs text-white/50">FPS</p>
+                                <p class="font-orbitron text-2xl" style="color: var(--current-color);">60</p>
+                            </div>
+                             <div class="dashboard-stat-card">
+                                <p class="text-xs text-white/50">Viewers</p>
+                                <p class="font-orbitron text-2xl" style="color: var(--current-color);">53</p>
+                            </div>
+                        </div>
+                        <button class="w-full p-3 rounded-lg font-orbitron text-sm bg-gray-800 hover:bg-gray-700 transition" style="color: var(--current-color);">
+                            <i class="fas fa-share-alt mr-2"></i> Compartir Stream
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+    </div>
+</div>
+<!-- ### FIN DE SECCIÓN DASHBOARD ### -->
+<script>
+        // --- CÓDEX DE DATOS (JSON COMPLETO) ---
+        
+        const METAGLITCH_CODEX_JSON = {
+            "core_library": {
+                "universes": {
+                    "glitchx": {"core_symbol": "núcleo_xbox", "display_name": "GLITCHX", "description": "Velocidad y precisión."},
+                    "glitchps": {"core_symbol": "núcleo_ps", "display_name": "GLITCHPS", "description": "Narrativa y estética digital."},
+                    "glitchmeta": {"core_symbol": "núcleo_meta", "display_name": "GLITCHMETA", "description": "Inmersión y presencia."},
+                    "glitchsteam": {"core_symbol": "núcleo_steam", "display_name": "GLITCHSTEAM", "description": "Comunidad y caos."},
+                    "glitchunity": {"core_symbol": "núcleo_unity", "display_name": "GLITCHUNITY", "description": "Prototipo e iteración."},
+                    "glitchepic": {"core_symbol": "núcleo_epic", "display_name": "GLITCHEPIC", "description": "Cinemática y poder."},
+                    "glitchnin": {"core_symbol": "núcleo_nin", "display_name": "GLITCHNIN", "description": "Juego y ritual."},
+                }
+            },
+            "realism_examples": { 
+                // Xbox Series X
+                "núcleo_xbox": {"color": "#00FF00", "material": "plastic_gloss", "emissive": {"enabled": true, "led_ring_color": "#00FF00", "intensity": 3.0}}, 
+                "console_xbox_series": {"color": "#1A1A1A", "material": "plastic_mat"},
+                "controller_xbox_realistic": {"color": "#333333", "material": "plastic_matte_with_gloss_panels"},
+                "button_xbox_a": {"color": "#00FF00", "material": "plastic_gloss"}, 
+                
+                // PlayStation 5
+                "núcleo_ps": {"color": "#00BFFF", "material": "plastic_gloss", "emissive": {"enabled": true, "led_ring_color": "#00BFFF", "intensity": 3.0}}, 
+                "console_ps5": {"color": "#FFFFFF", "material": "plastic_mat"}, 
+                "controller_ps_realistic": {"color": "#E0E0E0", "material": "plastic_matte_with_gloss_panels"},
+                "button_ps_x": {"color": "#0000FF", "material": "plastic_gloss"}, 
+                
+                // Meta Quest / VR
+                "núcleo_meta": {"color": "#00AEEF", "material": "plastic_gloss", "emissive": {"enabled": true, "led_ring_color": "#00AEEF", "intensity": 3.0}},
+                "headset_meta_quest": {"color": "#222222", "material": "rubber_textured"},
+                "controller_meta_vr": {"color": "#808080", "material": "plastic_mat"},
+                
+                // Steam Deck / PC
+                "núcleo_steam": {"color": "#87CEEB", "material": "plastic_gloss", "emissive": {"enabled": true, "power_led_color": "#87CEEB", "intensity": 3.0}}, 
+                "pc_case_gaming": {"color": "#000000", "material": "metal_matte"},
+                "keyboard_mechanical": {"color": "#FFFFFF", "material": "pbt_keycap"},
+                
+                // Unity Engine (Yellow)
+                "núcleo_unity": {"color": "#FFFF00", "material": "plastic_gloss", "emissive": {"enabled": true, "led_ring_color": "#FFFF00", "intensity": 3.0}}, 
+                
+                // Epic Games (Orange)
+                "núcleo_epic": {"color": "#FF4500", "material": "plastic_gloss", "emissive": {"enabled": true, "led_ring_color": "#FF4500", "intensity": 3.0}}, 
+
+                // Nintendo Switch (Violet)
+                "núcleo_nin": {"color": "#8A2BE2", "material": "plastic_gloss", "emissive": {"enabled": true, "led_ring_color": "#8A2BE2", "intensity": 3.0}}, 
+                "console_switch": {"color": "#FF0000", "material": "plastic_gloss"},
+            },
+            "universes": {
+                "glitchx": {"symbols": ["núcleo_xbox", "console_xbox_series", "controller_xbox_realistic", "button_xbox_a"]},
+                "glitchps": {"symbols": ["núcleo_ps", "console_ps5", "controller_ps_realistic", "button_ps_x"]},
+                "glitchmeta": {"symbols": ["núcleo_meta", "headset_meta_quest", "controller_meta_vr"]},
+                "glitchsteam": {"symbols": ["núcleo_steam", "pc_case_gaming", "keyboard_mechanical"]},
+                "glitchunity": {"symbols": ["núcleo_unity"]},
+                "glitchepic": {"symbols": ["núcleo_epic"]},
+                "glitchnin": {"symbols": ["núcleo_nin", "console_switch"]},
+            }
+        };
+
+        const REALISM_EXAMPLES = METAGLITCH_CODEX_JSON.realism_examples;
+
+        // --- REFACTORIZACIÓN DE LA CONFIGURACIÓN MODULAR ---
+        
+        const ADJUSTED_COLORS = {
+             "glitchx": "#00FF9C", // Primary Neon
+             "glitchps": "#00C6FF", // Accent Blue
+             "glitchmeta": "#10FFD0",
+             "glitchsteam": "#B0C4DE",
+             "glitchunity": "#FFDB00",
+             "glitchepic": "#FF4500",
+             "glitchnin": "#E50914"
+        };
+
+        const UNIVERSE_KEYS = Object.keys(METAGLITCH_CODEX_JSON.core_library.universes);
+
+        // 1. Crear el array de configuraciones modulares
+        const UNIVERSE_CONFIGS = UNIVERSE_KEYS.map((key) => {
+            const coreData = METAGLITCH_CODEX_JSON.core_library.universes[key];
+            const symbols = METAGLITCH_CODEX_JSON.universes[key] ? METAGLITCH_CODEX_JSON.universes[key].symbols : [];
+            
+            return {
+                key: key.toUpperCase(),
+                color: ADJUSTED_COLORS[key] || "#FFFFFF", 
+                coreSymbol: coreData.core_symbol,
+                displayName: coreData.display_name,
+                description: coreData.description,
+                symbols: symbols
+            };
+        });
+
+        // 2. Derivar las constantes globales del nuevo array modular
+        const UNIVERSE_NAMES = UNIVERSE_CONFIGS.map(config => config.displayName);
+        
+        // 3. Recrear ORBITS (para mantener la estructura de la lógica 3D)
+        const ORBIT_SCALE_FACTOR = 8; 
+        const FIXED_ORBIT_DISTANCE = 8 * ORBIT_SCALE_FACTOR; 
+
+        const ORBITS = UNIVERSE_CONFIGS.reduce((acc, config) => {
+            acc[config.displayName] = {
+                color: config.color,
+                radius: 0.3,
+                dist: FIXED_ORBIT_DISTANCE,
+                symbols: config.symbols
+            };
+            return acc;
+        }, {});
+        
+        
+        // --- CONFIGURACIÓN 3D GLOBAL ---
+        let scene, camera, renderer;
+        let sphere;
+        let sphereMaterial; 
+        let particles, particleGroup; 
+        let isDragging = false;
+        let previousMousePosition = { x: 0, y: 0 };
+        const rotationSpeed = 0.005;
+        let coreLight;
+        
+        const NUM_PARTICLES = 500; 
+        const CORE_BASE_RADIUS = 0.25; 
+        
+        let isCoreTransitioning = false;
+        let transitionStep = 0;
+        const TRANSITION_DURATION = 60; 
+
+        
+        let currentUniverseIndex = 0; 
+        let currentUniverseColor = new THREE.Color(UNIVERSE_CONFIGS[0].color);
+        const staticParticleColor = new THREE.Color("#FFFFFF"); // Blanco para la mezcla de estrellas
+        
+        // --- ESTADO GLOBAL (Nuevo para manejar el flujo) ---
+        let globalOnLoginSuccess = null;
+        let globalOnMenuLaunch = null;
+        let loggedInUsername = null; // Almacena el nombre del usuario logueado
+
+        function clamp(value, min, max) {
+            return Math.max(min, Math.min(max, value));
+        }
+
+        function getCoreSymbolName(universeDisplayName) {
+            const config = UNIVERSE_CONFIGS.find(c => c.displayName === universeDisplayName);
+            return config ? config.coreSymbol : 'núcleo_xbox'; 
+        }
+
+        // --- NUEVA LÓGICA DE CARGA, LOGIN Y MENÚ (Completada) ---
+        
+        const DYNAMIC_LOADING_STATUSES = [
+            "Conectando al Núcleo...",
+            "Verificando Licencia Ultimate...",
+            "Compilando Shaders PBR...",
+            "Renderizando Universo...",
+            "Sincronización Completa."
+        ];
+
+        function runUniverseLoading(config, onCompleteCallback) {
+            const overlay = document.getElementById('universe-loading-overlay');
+            const loadingName = document.getElementById('loading-universe-name');
+            const loadingCircle = document.getElementById('loading-logo-circle');
+            const loadingBar = document.getElementById('loading-bar-dynamic');
+            const loadingStatus = document.getElementById('loading-status-dynamic');
+
+            // 1. Setear contenido dinámico
+            loadingName.textContent = config.displayName;
+            loadingCircle.style.animationName = 'pulse-glow'; // Reactivar animación
+            loadingBar.style.width = '0%';
+            
+            // 2. Mostrar overlay
+            overlay.style.display = 'flex';
+            setTimeout(() => { overlay.style.opacity = '1'; }, 10);
+
+            // 3. Ejecutar simulación de carga
+            let statusIndex = 0;
+            let currentProgress = 0;
+            const intervalDuration = 700; 
+            
+            const loadingInterval = setInterval(() => {
+                if (statusIndex < DYNAMIC_LOADING_STATUSES.length) {
+                    currentProgress += (100 / DYNAMIC_LOADING_STATUSES.length);
+                    loadingBar.style.width = `${Math.min(currentProgress, 100)}%`;
+                    loadingStatus.textContent = `[STATUS]: ${DYNAMIC_LOADING_STATUSES[statusIndex]}`;
+                    statusIndex++;
+                } else {
+                    clearInterval(loadingInterval);
+                    loadingBar.style.width = '100%';
+                    loadingStatus.textContent = '[STATUS]: Conexión Establecida.';
+                    
+                    setTimeout(() => {
+                        overlay.style.opacity = '0';
+                        loadingCircle.style.animationName = 'none'; // Detener animación
+                        setTimeout(() => {
+                            overlay.style.display = 'none';
+                            if (onCompleteCallback) {
+                                onCompleteCallback();
+                            }
+                        }, 1000); 
+                    }, 1000); 
+                }
+            }, intervalDuration);
+        }
+
+        // --- Funciones de Login ---
+
+        window.showLoginScreen = function(config, onLoginSuccessCallback) {
+            globalOnLoginSuccess = onLoginSuccessCallback;
+            
+            const overlay = document.getElementById('login-overlay');
+            const modal = document.getElementById('login-modal');
+            const universeNameSpan = document.getElementById('login-universe-name');
+            
+            universeNameSpan.textContent = config.displayName;
+            
+            // Limpiar campos
+            document.getElementById('username').value = '';
+            document.getElementById('password').value = '';
+            
+            // Mostrar overlay
+            document.getElementById('browser-ui-wrapper').classList.add('hidden'); // Ocultar UI 3D
+            overlay.classList.remove('hidden');
+            setTimeout(() => {
+                overlay.style.opacity = '1';
+                modal.style.transform = 'scale(1)';
+            }, 10);
+        }
+
+        window.hideLoginScreen = function() {
+            globalOnLoginSuccess = null; 
+            loggedInUsername = null; 
+            const overlay = document.getElementById('login-overlay');
+            const modal = document.getElementById('login-modal');
+            
+            overlay.style.opacity = '0';
+            modal.style.transform = 'scale(0.95)';
+            
+            setTimeout(() => {
+                overlay.classList.add('hidden');
+                document.getElementById('browser-ui-wrapper').classList.remove('hidden');
+            }, 500);
+        }
+
+        window.handleLoginSubmit = function(event) {
+            event.preventDefault();
+            const btn = document.getElementById('login-submit-btn');
+            btn.disabled = true;
+            btn.textContent = 'VERIFICANDO...';
+            
+            const username = document.getElementById('username').value || "Piloto";
+            loggedInUsername = username; // Almacenar el nombre de usuario globalmente
+
+            setTimeout(() => {
+                btn.disabled = false;
+                btn.textContent = 'CONECTAR';
+                
+                // Ocultar login
+                document.getElementById('login-overlay').style.opacity = '0';
+                document.getElementById('login-modal').style.transform = 'scale(0.95)';
+                setTimeout(() => { document.getElementById('login-overlay').classList.add('hidden'); }, 500);
+                
+                // Mostrar Menú Principal
+                if (globalOnLoginSuccess) {
+                    const config = UNIVERSE_CONFIGS[currentUniverseIndex];
+                    // Redirige al Menú Principal después del login.
+                    window.showMainMenu(config); 
+                }
+                
+            }, 1500);
+        }
+        
+        // --- ### FUNCIONES DEL MENÚ PRINCIPAL MODIFICADAS ### ---
+
+        window.showMainMenu = function(config) {
+            if (!loggedInUsername) {
+                // Si por alguna razón no hay usuario logueado (solo debería pasar al cerrar sesión)
+                window.hideMainMenu(); 
+                return;
+            }
+
+            const overlay = document.getElementById('main-menu-overlay');
+            const modal = document.getElementById('main-menu-modal');
+            const usernameSpan = document.getElementById('menu-username');
+            
+            usernameSpan.textContent = loggedInUsername;
+            
+            // Mostrar overlay
+            overlay.classList.remove('hidden');
+            setTimeout(() => {
+                overlay.style.opacity = '1';
+                modal.style.transform = 'translateX(0)'; // Cambiado de scale(1)
+            }, 10);
+        }
+
+        window.hideMainMenu = function() {
+            globalOnMenuLaunch = null;
+            loggedInUsername = null; // CERRAR SESIÓN
+            const overlay = document.getElementById('main-menu-overlay');
+            const modal = document.getElementById('main-menu-modal');
+
+            overlay.style.opacity = '0';
+            modal.style.transform = 'translateX(-100%)'; // Cambiado de scale(0.95)
+            
+            setTimeout(() => {
+                overlay.classList.add('hidden');
+                document.getElementById('browser-ui-wrapper').classList.remove('hidden');
+            }, 500);
+        }
+        
+        window.handleMenuLaunch = function() {
+            // Ocultar el menú o la pantalla de inicio
+            document.getElementById('main-menu-overlay').style.opacity = '0';
+            document.getElementById('main-menu-modal').style.transform = 'translateX(-100%)'; // Cambiado de scale(0.95)
+            document.getElementById('glitchx-home-screen-wrapper').style.opacity = '0';
+            document.getElementById('glitchx-home-screen-modal').style.transform = 'scale(0.95)'; // Este es otro modal, su animación está bien
+            
+            setTimeout(() => { 
+                document.getElementById('main-menu-overlay').classList.add('hidden'); 
+                document.getElementById('glitchx-home-screen-wrapper').classList.add('hidden'); 
+            }, 500);
+
+            // Ejecutar la acción final (lanzar stream)
+            if (globalOnMenuLaunch) {
+                globalOnMenuLaunch();
+            }
+        }
+        
+        // --- ### NUEVAS FUNCIONES DE PANTALLA DE PERFIL ### ---
+        window.showProfileScreen = function() {
+            const menuModal = document.getElementById('main-menu-modal');
+            const profileOverlay = document.getElementById('profile-overlay');
+            const profileModal = document.getElementById('profile-modal');
+            
+            // Ocultar menú principal
+            if(menuModal) menuModal.style.transform = 'translateX(-100%)';
+            
+            // Mostrar overlay y modal de perfil
+            if(profileOverlay) profileOverlay.classList.remove('hidden');
+            setTimeout(() => {
+                if(profileOverlay) profileOverlay.style.opacity = '1';
+                if(profileModal) profileModal.style.transform = 'translateX(0)';
+            }, 10);
+        }
+
+        window.hideProfileScreen = function() {
+            const menuModal = document.getElementById('main-menu-modal');
+            const profileOverlay = document.getElementById('profile-overlay');
+            const profileModal = document.getElementById('profile-modal');
+
+            // Ocultar perfil
+            if(profileOverlay) profileOverlay.style.opacity = '0';
+            if(profileModal) profileModal.style.transform = 'translateX(-100%)';
+            
+            setTimeout(() => {
+                if(profileOverlay) profileOverlay.classList.add('hidden');
+                // Re-mostrar menú principal
+                if(menuModal) menuModal.style.transform = 'translateX(0)';
+            }, 500);
+        }
+        // --- ### FIN NUEVAS FUNCIONES DE PERFIL ### ---
+        
+        // --- ### NUEVAS FUNCIONES DE PANTALLA DE ESTADÍSTICAS ### ---
+        window.showStatsScreen = function() {
+            const menuModal = document.getElementById('main-menu-modal');
+            const statsOverlay = document.getElementById('stats-overlay');
+            const statsModal = document.getElementById('stats-modal');
+            
+            // Ocultar menú principal
+            if(menuModal) menuModal.style.transform = 'translateX(-100%)';
+            
+            // Mostrar overlay y modal de stats
+            if(statsOverlay) statsOverlay.classList.remove('hidden');
+            setTimeout(() => {
+                if(statsOverlay) statsOverlay.style.opacity = '1';
+                if(statsModal) statsModal.style.transform = 'translateX(0)';
+            }, 10);
+        }
+
+        window.hideStatsScreen = function() {
+            const menuModal = document.getElementById('main-menu-modal');
+            const statsOverlay = document.getElementById('stats-overlay');
+            const statsModal = document.getElementById('stats-modal');
+
+            // Ocultar stats
+            if(statsOverlay) statsOverlay.style.opacity = '0';
+            if(statsModal) statsModal.style.transform = 'translateX(-100%)';
+            
+            setTimeout(() => {
+                if(statsOverlay) statsOverlay.classList.add('hidden');
+                // Re-mostrar menú principal
+                if(menuModal) menuModal.style.transform = 'translateX(0)';
+            }, 500);
+        }
+        // --- ### FIN NUEVAS FUNCIONES DE ESTADÍSTICAS ### ---
+
+        
+        // --- FUNCIONES PANTALLA DE INICIO (HOME SCREEN) ---
+
+        window.handleMenuGoHome = function() {
+            // 1. Ocultar Menú Principal
+            const menuOverlay = document.getElementById('main-menu-overlay');
+            const menuModal = document.getElementById('main-menu-modal');
+            menuOverlay.style.opacity = '0';
+            menuModal.style.transform = 'translateX(-100%)'; // Usar nueva animación de salida
+            setTimeout(() => { menuOverlay.classList.add('hidden'); }, 500);
+
+            // 2. Mostrar Pantalla de Inicio
+            window.showGlitchXHome();
+        }
+
+        // ### FUNCIÓN CORREGIDA ###
+        window.showGlitchXHome = function() {
+            const homeOverlay = document.getElementById('glitchx-home-screen-wrapper');
+            const homeModal = document.getElementById('glitchx-home-screen-modal');
+            
+            // Setear contenido dinámico
+            // document.getElementById('home-username-display').textContent = loggedInUsername; // Ya no existe este ID
+            
+            // ### LÍNEA CORREGIDA ###
+            // La siguiente línea causaba el error. La he eliminado porque el ID 'home-universe-name' ya no existe en el nuevo dashboard.
+            // document.getElementById('home-universe-name').textContent = UNIVERSE_NAMES[currentUniverseIndex]; 
+            
+            // Esta línea es correcta y se mantiene
+            document.getElementById('home-screen-title').textContent = `${UNIVERSE_NAMES[currentUniverseIndex]} DASHBOARD`;
+            
+            homeOverlay.classList.remove('hidden');
+            setTimeout(() => {
+                homeOverlay.style.opacity = '1';
+                homeModal.style.transform = 'scale(1)';
+            }, 10);
+        }
+        // ### FIN DE CORRECCIÓN ###
+
+        window.hideGlitchXHome = function() {
+            const homeOverlay = document.getElementById('glitchx-home-screen-wrapper');
+            const homeModal = document.getElementById('glitchx-home-screen-modal');
+
+            homeOverlay.style.opacity = '0';
+            homeModal.style.transform = 'scale(0.95)';
+            
+            setTimeout(() => {
+                homeOverlay.classList.add('hidden');
+                // Retornar al Centro de Piloto (Menú Principal)
+                window.showMainMenu(UNIVERSE_CONFIGS[currentUniverseIndex]);
+            }, 500);
+        }
+
+
+        // --- Flujo Principal de Selección (COMPLETO) ---
+        
+        window.handleUniverseSelection = async function() {
+            const button = document.getElementById('query-oracle-btn');
+            if (!button || button.disabled) return;
+
+            button.disabled = true;
+            const originalText = button.innerHTML;
+            button.innerHTML = 'PROCESANDO...';
+
+            const config = UNIVERSE_CONFIGS[currentUniverseIndex];
+            
+            // 2. Definir la acción DESPUÉS del login/menú: lanzar el Stream
+            globalOnMenuLaunch = () => {
+                // 1. Ejecutar la carga del universo ANTES de lanzar el stream
+                 runUniverseLoading(config, () => {
+                    button.disabled = false;
+                    button.innerHTML = originalText;
+                    window.launchStreamInterface(config);
+                });
+            };
+
+            // 3. Mostrar la pantalla de login, pasando la acción post-login
+            // La función de Login se encarga de mostrar el Main Menu después.
+            window.showLoginScreen(config, globalOnMenuLaunch);
+        }
+
+        // --- LÓGICA DE STREAM (COMPLETA) ---
+
+        window.launchStreamInterface = function(config) {
+            document.getElementById('browser-ui-wrapper').classList.add('hidden');
+            
+            // Set Títulos Dinámicos
+            document.getElementById('stream-universe-title').textContent = `${config.displayName} STREAM ACTIVO`;
+            document.getElementById('stream-menu-title').textContent = `Menú ${config.displayName}`;
+
+            const wrapper = document.getElementById('stream-app-wrapper');
+            wrapper.classList.remove('hidden');
+            
+            // Lógica de simulación de carga de la interfaz de streaming
+            const progressBar = document.getElementById('stream_loading_progress_bar');
+            if (progressBar) {
+                progressBar.style.width = '20%';
+
+                setTimeout(() => {
+                    progressBar.style.width = '85%';
+                }, 500);
+
+                setTimeout(() => {
+                    progressBar.style.width = '100%';
+                    window.streamDisplayMessage('CONEXIÓN DE STREAM ESTABLECIDA.', 'bg-green-600');
+                    setTimeout(() => { progressBar.style.width = '0%'; }, 2000); // Ocultar barra
+                }, 3000);
+            }
+        }
+
+        window.closeStreamInterface = function() {
+            // Oculta la interfaz de streaming
+            document.getElementById('stream-app-wrapper').classList.add('hidden');
+            
+            // Muestra la UI 3D y la hace interactiva nuevamente
+            document.getElementById('browser-ui-wrapper').classList.remove('hidden');
+            window.streamDisplayMessage('RETORNANDO AL NAVEGADOR DIMENSIONAL.', 'bg-blue-600');
+            
+            // Cierra el menú lateral si estaba abierto
+            document.getElementById('side-menu').classList.remove('open');
+        }
+
+        // --- FUNCIONES DE UTILITY PARA STREAM INTERFACE (Genéricas) ---
+
+        let sideMenuOpen = false;
+
+        window.toggleStreamSideMenu = function() {
+            const sideMenu = document.getElementById('side-menu');
+            sideMenuOpen = !sideMenuOpen;
+            if (sideMenuOpen) {
+                sideMenu.classList.add('open');
+            } else {
+                sideMenu.classList.remove('open');
+            }
+        }
+
+        window.handleStreamMenuAction = function(actionName) {
+            window.toggleStreamSideMenu();
+            let msg = `ACCIÓN: '${actionName.toUpperCase()}' INICIADA.`;
+            let style = 'bg-blue-600';
+            
+            if (actionName === 'Salir del Juego') {
+                msg = 'SALIENDO DEL STREAM...';
+                style = 'bg-red-600';
+                window.closeStreamInterface();
+            }
+
+            window.streamDisplayMessage(msg, style);
+        }
+
+        window.streamDisplayMessage = function(message, styleClasses) {
+            const messageBox = document.getElementById('stream-message');
+            // Eliminar clases anteriores excepto 'fixed', 'bottom-4', etc.
+            messageBox.className = messageBox.className.split(' ').filter(c => !c.includes('bg-') && !c.includes('opacity-') && !c.includes('hidden')).join(' ');
+            
+            messageBox.textContent = message;
+            messageBox.classList.add(...styleClasses.split(' '));
+            messageBox.classList.add('opacity-100'); 
+
+            setTimeout(() => {
+                messageBox.classList.remove('opacity-100');
+                messageBox.classList.add('opacity-0');
+            }, 4000);
+        }
+        
+        // --- FUNCIONES DE GEOMETRÍA Y MATERIALES PBR (Tu lógica Three.js) ---
+        
+        function getRealisticMaterialParams(symbolName, baseColor) {
+            const params = {
+                color: new THREE.Color(baseColor),
+                metalness: 0.2,
+                roughness: 0.8,
+                emissive: new THREE.Color(0x000000),
+                emissiveIntensity: 0.0
+            };
+
+            const example = REALISM_EXAMPLES[symbolName];
+            if (example) {
+                if (example.color) {
+                    params.color.set(example.color);
+                }
+                
+                if (example.emissive && example.emissive.enabled !== false) {
+                    params.emissive.set(example.emissive.led_ring_color || example.emissive.power_led_color || baseColor);
+                    params.emissiveIntensity = example.emissive.intensity || 1.0;
+                }
+                
+                switch (example.material) {
+                    case "plastic_gloss": params.metalness = 0.05; params.roughness = 0.2; break;
+                    case "plastic_mat": case "plastic_matte": case "plastic_matte_with_gloss_panels": params.metalness = 0.0; params.roughness = 0.9; break;
+                    case "metal_brushed": case "metal_matte": params.metalness = 0.9; params.roughness = 0.4; break;
+                    case "rubber_textured": params.metalness = 0.0; params.roughness = 1.0; break;
+                    case "pbt_keycap": case "pbt_double_shot": params.metalness = 0.0; params.roughness = 0.7; break;
+                    default: if (symbolName.startsWith('button_')) { params.metalness = 0.0; params.roughness = 0.3; } break;
+                }
+            }
+            
+            return params;
+        }
+
+        function getGlifGeometry(symbolName, r) {
+            const glifRadiusFactor = 12;
+            const radius = r * glifRadiusFactor; 
+            const REALISTIC_SCALE_FACTOR = 10; 
+            
+            // Lógica de geometría simplificada
+            if (symbolName.includes('núcleo_')) {
+                const coreType = symbolName.split('_')[1];
+                if (coreType === 'xbox') return new THREE.BoxGeometry(radius * 1.0, radius * 0.8, radius * 0.3);
+                if (coreType === 'ps') return new THREE.IcosahedronGeometry(radius * 0.7, 1);
+                if (coreType === 'meta') return new THREE.TorusGeometry(radius * 0.8, radius * 0.2, 16, 100);
+            }
+            // Geometrías para símbolos orbitales
+            if (symbolName.includes('console_')) return new THREE.BoxGeometry(radius * 0.5, radius * 0.3, radius * 1.5);
+            if (symbolName.includes('controller_')) return new THREE.TorusKnotGeometry(radius * 0.3, radius * 0.1, 64, 8);
+            if (symbolName.includes('button_')) return new THREE.SphereGeometry(radius * 0.25, 16, 16);
+
+            return new THREE.BoxGeometry(radius * 0.4, radius * 0.4, radius * 0.4); 
+        }
+        
+        function getCoreGeometry(universeDisplayName) {
+            const coreSymbolName = getCoreSymbolName(universeDisplayName);
+            return getGlifGeometry(coreSymbolName, CORE_BASE_RADIUS); 
+        }
+
+        // --- CREACIÓN DE ELEMENTOS 3D (Completa) ---
+        function createStarField() {
+            const geometry = new THREE.BufferGeometry();
+            const positions = [];
+            const colors = [];
+            const UNIVERSE_SIZE = 300; 
+            
+            for (let i = 0; i < NUM_PARTICLES; i++) { 
+                const x = (Math.random() - 0.5) * UNIVERSE_SIZE;
+                const y = (Math.random() - 0.5) * UNIVERSE_SIZE;
+                const z = (Math.random() - 0.5) * UNIVERSE_SIZE;
+                positions.push(x, y, z);
+                colors.push(0, 0, 0); 
+            }
+
+            geometry.setAttribute('position', new THREE.Float32Attribute(positions, 3));
+            geometry.setAttribute('color', new THREE.Float32Attribute(colors, 3));
+
+            const material = new THREE.PointsMaterial({
+                size: 0.5, 
+                vertexColors: true, 
+                sizeAttenuation: true, 
+                transparent: true,
+                opacity: 1.0
+            });
+
+            particles = new THREE.Points(geometry, material);
+            particleGroup = new THREE.Group();
+            particleGroup.add(particles);
+            scene.add(particleGroup);
+        }
+        
+        function createOrbitPoints(universeData) {
+            const group = new THREE.Group();
+            const symbolList = universeData.symbols; 
+            
+            const GLIFS_PER_SYMBOL = 5; 
+            const totalGlifs = symbolList.length * GLIFS_PER_SYMBOL; 
+
+            for (let i = 0; i < totalGlifs; i++) {
+                const symbolName = symbolList[i % symbolList.length];
+                const geometry = getGlifGeometry(symbolName, universeData.radius); 
+                
+                const baseColor = REALISM_EXAMPLES[symbolName]?.color || universeData.color;
+                const materialParams = getRealisticMaterialParams(symbolName, baseColor);
+                
+                // Usar un material que soporte iluminación (MeshStandardMaterial o MeshPhongMaterial)
+                const material = new THREE.MeshStandardMaterial({ 
+                    color: materialParams.color, 
+                    metalness: materialParams.metalness, 
+                    roughness: materialParams.roughness, 
+                    emissive: materialParams.emissive,
+                    emissiveIntensity: materialParams.emissiveIntensity,
+                });
+                
+                const glif = new THREE.Mesh(geometry, material); 
+                
+                glif.material.wireframe = (i % 5 === 0);
+                glif.material.opacity = 0.8 + Math.random() * 0.2;
+                glif.material.transparent = true;
+
+                // Distribución Esférica (aproximada)
+                const phi = Math.acos(1 - 2 * Math.random()); 
+                const theta = 2 * Math.PI * Math.random();    
+                
+                glif.position.set(
+                    universeData.dist * Math.cos(theta) * Math.sin(phi),
+                    universeData.dist * Math.sin(theta) * Math.sin(phi),
+                    universeData.dist * Math.cos(phi)
+                );
+                
+                glif.rotation.x = Math.random() * Math.PI * 2;
+                glif.rotation.y = Math.random() * Math.PI * 2;
+
+                glif.userData = { 
+                    name: symbolName, 
+                    rotationRate: { x: (Math.random() - 0.5) * 0.02, y: (Math.random() - 0.5) * 0.02 } 
+                }; 
+                
+                group.add(glif);
+            }
+            
+            // Anillo orbital (Línea)
+            const lineGeometry = new THREE.BufferGeometry().setFromPoints(
+                new THREE.EllipseCurve(0, 0, universeData.dist, universeData.dist, 0, 2 * Math.PI, false, 0).getPoints(100)
+            );
+            const lineMaterial = new THREE.LineBasicMaterial({ 
+                color: new THREE.Color(universeData.color), 
+                transparent: true, 
+                opacity: 0.2 
+            });
+            const line = new THREE.Line(lineGeometry, lineMaterial);
+            line.rotation.x = Math.PI / 2;
+            group.add(line);
+
+            return group;
+        }
+
+        // --- INICIALIZACIÓN DE THREE.JS (Completa) ---
+        function initThreeJS() {
+            const canvas = document.getElementById('metaglitch-canvas');
+            
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            
+            camera.position.z = FIXED_ORBIT_DISTANCE * 2.5; 
+            
+            renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setClearColor(0x000000, 0); 
+            
+            // Luces para el entorno
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.5); 
+            scene.add(ambientLight);
+
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 1.5);
+            directionalLight.position.set(5, 10, 7);
+            scene.add(directionalLight);
+
+            // Luz puntual en el núcleo
+            coreLight = new THREE.PointLight(UNIVERSE_CONFIGS[0].color, 2.0, 100); 
+            coreLight.position.set(0, 0, 0);
+            scene.add(coreLight);
+            
+            // Material del núcleo
+            sphereMaterial = new THREE.MeshStandardMaterial({
+                color: new THREE.Color(UNIVERSE_CONFIGS[0].color),
+                emissive: new THREE.Color(UNIVERSE_CONFIGS[0].color),
+                emissiveIntensity: 10.0, 
+                metalness: 0.8,
+                roughness: 0.2,
+                wireframe: true 
+            });
+            
+            sphere = new THREE.Mesh(getCoreGeometry(UNIVERSE_NAMES[0]), sphereMaterial);
+            scene.add(sphere);
+
+            createStarField();
+
+            window.addEventListener('resize', onWindowResize, false);
+            
+            // Event Listeners para interacción
+            canvas.addEventListener('mousedown', onMouseDown, false);
+            document.addEventListener('mouseup', onMouseUp, false);
+            document.addEventListener('mousemove', onMouseMove, false);
+
+            canvas.addEventListener('touchstart', onTouchStart, { passive: false });
+            document.addEventListener('touchend', onTouchEnd, { passive: false });
+            document.addEventListener('touchmove', onTouchMove, { passive: false });
+
+            displayUniverse(currentUniverseIndex, false); 
+        }
+        
+        function updateParticleColors() {
+            if (!particles || !particles.geometry.attributes.color) return;
+            const colors = particles.geometry.attributes.color.array;
+            
+            for (let i = 0; i < NUM_PARTICLES; i++) {
+                // Mezcla de color del universo y blanco para un efecto de estrella/neblina
+                const mixedColor = new THREE.Color().copy(currentUniverseColor).lerp(staticParticleColor, Math.random() * 0.5); 
+                mixedColor.multiplyScalar(0.7 + Math.random() * 0.6); 
+                
+                colors[i * 3] = mixedColor.r;
+                colors[i * 3 + 1] = mixedColor.g;
+                colors[i * 3 + 2] = mixedColor.b;
+            }
+
+            particles.geometry.attributes.color.needsUpdate = true;
+        }
+
+        // --- RENDER LOOP Y LÓGICA DE TRANSICIÓN (Completa) ---
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const leftBtn = document.getElementById('nav-left-btn');
+            const rightBtn = document.getElementById('nav-right-btn');
+            const initialCameraZ = FIXED_ORBIT_DISTANCE * 2.5;
+
+            // Ajuste de tamaño de partículas según la distancia de la cámara
+            if (particles && particles.material.sizeAttenuation) {
+                const distanceFactor = camera.position.z / initialCameraZ; 
+                particles.material.size = clamp(0.5 * distanceFactor, 0.2, 1.5);
+                particles.material.needsUpdate = true;
+            }
+
+            // Lógica de transición de escala para simular el cambio de núcleo
+            if (isCoreTransitioning) {
+                transitionStep++;
+                const halfDuration = TRANSITION_DURATION / 2;
+                let scaleFactor;
+
+                if (transitionStep <= halfDuration) {
+                    // Encogimiento (0.0 a 1.0 -> 1.0 a 0.0)
+                    scaleFactor = 1 - (transitionStep / halfDuration);
+                } else if (transitionStep < TRANSITION_DURATION) {
+                    // Expansión (0.0 a 1.0)
+                    scaleFactor = (transitionStep - halfDuration) / halfDuration;
+                } else {
+                    // Fin de la transición
+                    isCoreTransitioning = false;
+                    transitionStep = 0;
+                    if (leftBtn) leftBtn.disabled = false;
+                    if (rightBtn) rightBtn.disabled = false;
+                    scaleFactor = 1; 
+                }
+                
+                sphere.scale.set(scaleFactor, scaleFactor, scaleFactor);
+
+                if (transitionStep === halfDuration) {
+                    // Punto medio: Cambiar geometría y colores
+                    const nextUniverseName = UNIVERSE_NAMES[currentUniverseIndex];
+                    const nextColor = ORBITS[nextUniverseName].color;
+                    
+                    const nextGeometry = getCoreGeometry(nextUniverseName);
+                    if (sphere.geometry) sphere.geometry.dispose();
+                    sphere.geometry = nextGeometry;
+
+                    updateRootColor(nextColor);
+                    sphereMaterial.color.set(nextColor);
+                    sphereMaterial.emissive.set(nextColor);
+                    coreLight.color.set(nextColor);
+                }
+            }
+
+            // Rotación constante del núcleo y órbita si no está en transición
+            if (!isCoreTransitioning) {
+                sphere.rotation.x += 0.001;
+                sphere.rotation.y += 0.005;
+                sphere.rotation.z += 0.003; 
+            }
+            
+            if (sphere.userData.universeGroup) {
+                // Rotación global del sistema orbital
+                sphere.userData.universeGroup.rotation.y += 0.001; 
+                
+                // Rotación individual de los glifos
+                sphere.userData.universeGroup.children.forEach(child => {
+                    if (child.isMesh && child.userData.rotationRate) {
+                        child.rotation.x += child.userData.rotationRate.x;
+                        child.rotation.y += child.userData.rotationRate.y;
+                    }
+                });
+            }
+
+            if (particleGroup) {
+                particleGroup.rotation.y += 0.0001; 
+                particleGroup.rotation.x += 0.00005; 
+            }
+            
+            updateParticleColors();
+
+            renderer.render(scene, camera);
+        }
+        
+        // --- MANEJO DE INTERACCIÓN (Cámara) --- 
+        function getCoords(e) {
+            if (e.touches && e.touches.length > 0) {
+                return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+            }
+            return { x: e.clientX, y: e.clientY };
+        }
+
+        function onMouseDown(e) { isDragging = true; previousMousePosition = getCoords(e); e.preventDefault(); }
+        function onTouchStart(e) { 
+             // Ignorar el arrastre si se toca un elemento interactivo de la UI
+             if (e.target.closest('.pointer-events-auto')) return; 
+             isDragging = true; previousMousePosition = getCoords(e); e.preventDefault(); 
+        }
+        function onMouseUp(e) { isDragging = false; }
+        function onTouchEnd(e) { isDragging = false; }
+
+        function onMouseMove(e) {
+            if (!isDragging) return;
+            const currentPosition = getCoords(e);
+            
+            const deltaX = currentPosition.x - previousMousePosition.x;
+            const deltaY = currentPosition.y - previousMousePosition.y;
+
+            // Rotar el núcleo y la cámara virtual (movimiento)
+            sphere.rotation.y += deltaX * rotationSpeed;
+            sphere.rotation.x += deltaY * rotationSpeed;
+
+            if (sphere.userData.universeGroup) {
+                sphere.userData.universeGroup.rotation.y += deltaX * rotationSpeed * 0.5;
+                sphere.userData.universeGroup.rotation.x += deltaY * rotationSpeed * 0.5; 
+            }
+            
+            if (particleGroup) {
+                 particleGroup.rotation.y += deltaX * rotationSpeed * 0.05; 
+                 particleGroup.rotation.x += deltaY * rotationSpeed * 0.05;
+            }
+
+            previousMousePosition = currentPosition;
+        }
+
+        function onTouchMove(e) { 
+            // Prevenir scroll en móvil si estamos rotando el canvas
+            if (isDragging && e.cancelable) e.preventDefault();
+            onMouseMove(e); 
+        }
+
+
+        // --- MANEJO DE UNIVERSOS (Completa) ---
+        
+        function updateRootColor(color) {
+            currentUniverseColor.set(color);
+            document.documentElement.style.setProperty('--current-color', color);
+
+            // Extraer y setear el RGB para usar con opacidad
+            const r = parseInt(color.slice(1, 3), 16);
+            const g = parseInt(color.slice(3, 5), 16);
+            const b = parseInt(color.slice(5, 7), 16);
+            document.documentElement.style.setProperty('--current-color-rgb', `${r}, ${g}, ${b}`);
+            
+            // Actualizar elementos estáticos y dinámicos
+            document.getElementById('universe-name-display-bottom').style.color = color;
+            document.getElementById('metaglitch-seal').style.color = color;
+            
+            // Actualizar el color de todos los botones de navegación para restaurar el diseño
+            document.querySelectorAll('.nav-button').forEach(btn => {
+                 btn.style.borderColor = color;
+                 btn.style.color = color;
+                 btn.style.boxShadow = `0 0 10px rgba(${r}, ${g}, ${b}, 0.5), inset 0 0 5px rgba(${r}, ${g}, ${b}, 0.3)`;
+                 // Actualizar el background gradient dinámico
+                 btn.style.background = `linear-gradient(145deg, rgba(${r}, ${g}, ${b}, 0.1), rgba(${r}, ${g}, ${b}, 0.05))`;
+            });
+
+            const separator = document.querySelector('.w-px');
+            if (separator) {
+                 separator.style.backgroundColor = color;
+                 separator.style.boxShadow = `0 0 5px ${color}`;
+            }
+        }
+
+        function displayUniverse(index, shouldTransition = true) {
+            const universeName = UNIVERSE_NAMES[index];
+            const orbitData = ORBITS[universeName];
+            
+            const leftBtn = document.getElementById('nav-left-btn');
+            const rightBtn = document.getElementById('nav-right-btn');
+            
+            if (shouldTransition) {
+                isCoreTransitioning = true;
+                transitionStep = 0;
+                if (leftBtn) leftBtn.disabled = true;
+                if (rightBtn) rightBtn.disabled = true;
+            } else {
+                // Inicialización sin transición
+                const initialGeometry = getCoreGeometry(universeName);
+                if (sphere.geometry) sphere.geometry.dispose();
+                sphere.geometry = initialGeometry;
+                updateRootColor(orbitData.color);
+                sphereMaterial.color.set(orbitData.color);
+                sphereMaterial.emissive.set(orbitData.color);
+                sphere.scale.set(1, 1, 1);
+                coreLight.color.set(orbitData.color);
+            }
+
+            // Eliminar grupo de órbita anterior
+            if (sphere.userData.universeGroup) {
+                scene.remove(sphere.userData.universeGroup);
+                sphere.userData.universeGroup = null;
+            }
+
+            // Crear y añadir nuevo grupo de órbita
+            const newGroup = createOrbitPoints(orbitData);
+            scene.add(newGroup);
+            sphere.userData.universeGroup = newGroup;
+
+            document.getElementById('universe-name-display-bottom').textContent = universeName; 
+            newGroup.rotation.y = Math.random() * Math.PI * 2; // Rotación inicial aleatoria
+        }
+
+        window.navigateUniverse = function(direction) {
+            if (isCoreTransitioning) return; 
+
+            let newIndex = currentUniverseIndex + direction;
+            if (newIndex < 0) {
+                newIndex = UNIVERSE_NAMES.length - 1; 
+            } else if (newIndex >= UNIVERSE_NAMES.length) {
+                newIndex = 0; 
+            }
+            currentUniverseIndex = newIndex;
+            displayUniverse(currentUniverseIndex, true); 
+        }
+
+        // --- RESPONSIVE Y REDIMENSIONAMIENTO ---
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // --- INICIALIZACIÓN DE LA APLICACIÓN (SIMPLIFICADA) ---
+        window.onload = function () {
+            // Inicia el entorno 3D INMEDIATAMENTE
+            initThreeJS();
+            animate();
+        };
+
+    </script>
+</body>
+</html>
+
+
+
